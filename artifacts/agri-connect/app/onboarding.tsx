@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { Audio } from "expo-av";
 import * as FileSystem from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { safeHaptics } from "@/utils/haptics";
@@ -117,6 +118,50 @@ export default function OnboardingScreen() {
       pulseAnim.setValue(1);
     }
   }, [isRecording]);
+
+  // Photo capture
+  const [capturedImage, setCapturedImage] = useState<{
+    uri: string; base64: string; mimeType: "image/jpeg" | "image/png" | "image/webp";
+  } | null>(null);
+  const [imageDiagnosis, setImageDiagnosis] = useState<{
+    diseases: Array<{ name: string; confidence: number; description: string; recommendations: string[] }>;
+    summary: string; urgency: "high" | "medium" | "low"; disclaimer: string;
+  } | null>(null);
+  const [capturingImage, setCapturingImage] = useState(false);
+
+  const captureImage = async (useCamera = false) => {
+    try {
+      setCapturingImage(true);
+      safeHaptics.light();
+      let result: ImagePicker.ImagePickerResult;
+      const opts: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.85,
+        base64: true,
+      };
+      if (useCamera && Platform.OS !== "web") {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== "granted") {
+          result = await ImagePicker.launchImageLibraryAsync(opts);
+        } else {
+          result = await ImagePicker.launchCameraAsync(opts);
+        }
+      } else {
+        result = await ImagePicker.launchImageLibraryAsync(opts);
+      }
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        const mime = (asset.mimeType ?? "image/jpeg") as "image/jpeg" | "image/png" | "image/webp";
+        setCapturedImage({ uri: asset.uri, base64: asset.base64 ?? "", mimeType: mime });
+        setImageDiagnosis(null);
+        safeHaptics.success();
+      }
+    } catch { /* silently fail */ } finally {
+      setCapturingImage(false);
+    }
+  };
 
   // Web recording refs
   const mediaRecorderRef = useRef<any>(null);
@@ -277,12 +322,26 @@ export default function OnboardingScreen() {
     safeHaptics.light();
     setAnalyzing(true);
     try {
-      const result = await api.preliminaryDiagnosis({
-        description: description.trim(),
-        culture: culture.trim(),
-        region: region.trim(),
-        lang: lang === "ar" ? "ar" : "fr",
-      });
+      const diagLang: "ar" | "fr" = lang === "ar" ? "ar" : "fr";
+      // Run text + image analysis in parallel
+      const [result] = await Promise.all([
+        api.preliminaryDiagnosis({
+          description: description.trim(),
+          culture: culture.trim(),
+          region: region.trim(),
+          lang: diagLang,
+        }),
+        capturedImage?.base64
+          ? api.diagnoseImage({
+              imageBase64: capturedImage.base64,
+              mimeType: capturedImage.mimeType,
+              culture: culture.trim() || undefined,
+              region: region.trim() || undefined,
+              description: description.trim() || undefined,
+              lang: diagLang,
+            }).then(setImageDiagnosis).catch(() => null)
+          : Promise.resolve(null),
+      ]);
       setDiagnosis(result);
       try {
         const experts: ExpertDTO[] = await api.experts.list();
@@ -594,6 +653,59 @@ export default function OnboardingScreen() {
             </Text>
           </TouchableOpacity>
 
+          {/* Photo capture row */}
+          <View style={styles.photoRow}>
+            <TouchableOpacity
+              style={[styles.photoBtn, capturedImage && { borderColor: D.primary }]}
+              onPress={() => captureImage(true)}
+              disabled={capturingImage}
+              activeOpacity={0.8}
+            >
+              {capturingImage
+                ? <ActivityIndicator color={D.primary} size="small" />
+                : <Feather name="camera" size={20} color={D.primary} />
+              }
+              <Text style={styles.photoBtnText}>
+                {lang === "ar" ? "التقاط صورة" : "Prendre photo"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.photoBtn, capturedImage && { borderColor: D.primary }]}
+              onPress={() => captureImage(false)}
+              disabled={capturingImage}
+              activeOpacity={0.8}
+            >
+              <Feather name="image" size={20} color={D.textMuted} />
+              <Text style={[styles.photoBtnText, { color: D.textMuted }]}>
+                {lang === "ar" ? "من المعرض" : "Galerie"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Image preview + remove */}
+          {capturedImage ? (
+            <View style={styles.imgPreviewWrap}>
+              <View style={styles.imgPreviewAiBadge}>
+                <Text style={styles.imgPreviewAiText}>
+                  {lang === "ar" ? "سيحللها الذكاء الاصطناعي" : "Sera analysée par l'IA"}
+                </Text>
+              </View>
+              <View style={styles.imgPreviewInner}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.imgPreviewLabel} numberOfLines={1}>
+                    {lang === "ar" ? "صورة مرفقة" : "Photo jointe"}
+                  </Text>
+                  <Text style={styles.imgPreviewSub}>
+                    {lang === "ar" ? "سيتم تحليلها بالذكاء الاصطناعي" : "Analyse IA incluse"}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => { setCapturedImage(null); setImageDiagnosis(null); }} style={styles.imgRemoveBtn}>
+                  <Feather name="x" size={16} color={D.danger} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+
           {/* Text input */}
           <TextInput
             ref={descInputRef}
@@ -610,9 +722,9 @@ export default function OnboardingScreen() {
 
           {/* Analyze button */}
           <TouchableOpacity
-            style={[styles.primaryBtn, { marginTop: 16, opacity: description.trim() && !analyzing ? 1 : 0.45 }]}
+            style={[styles.primaryBtn, { marginTop: 16, opacity: (description.trim() || capturedImage) && !analyzing ? 1 : 0.45 }]}
             onPress={doAnalyze}
-            disabled={analyzing || !description.trim()}
+            disabled={analyzing || (!description.trim() && !capturedImage)}
             activeOpacity={0.85}
           >
             {analyzing
@@ -726,6 +838,44 @@ export default function OnboardingScreen() {
               </View>
             ))}
           </View>
+
+          {/* Image diagnosis card */}
+          {capturedImage ? (
+            <View style={styles.imgDiagWrap}>
+              <View style={styles.imgDiagHeader}>
+                <View style={styles.aiBadge}>
+                  <Text style={styles.aiBadgeText}>AI</Text>
+                </View>
+                <Text style={styles.imgDiagHeaderText}>
+                  {lang === "ar" ? "تحليل الصورة بالذكاء الاصطناعي" : "Analyse visuelle par IA"}
+                </Text>
+              </View>
+              {imageDiagnosis ? (
+                <>
+                  <Text style={styles.imgDiagSummary}>{imageDiagnosis.summary}</Text>
+                  {imageDiagnosis.diseases.map((d, i) => (
+                    <View key={i} style={styles.imgDiagDiseaseRow}>
+                      <View style={styles.imgDiagDiseaseTop}>
+                        <Text style={styles.imgDiagDiseaseName}>{d.name}</Text>
+                        <View style={[styles.imgDiagConf, { backgroundColor: d.confidence > 70 ? `${D.danger}25` : `${D.primary}20` }]}>
+                          <Text style={[styles.imgDiagConfText, { color: d.confidence > 70 ? D.danger : D.primary }]}>{d.confidence}%</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.imgDiagDiseaseDesc}>{d.description}</Text>
+                    </View>
+                  ))}
+                  <Text style={styles.imgDiagDisclaimer}>{imageDiagnosis.disclaimer}</Text>
+                </>
+              ) : (
+                <View style={styles.imgDiagLoading}>
+                  <ActivityIndicator color={D.primary} size="small" />
+                  <Text style={styles.imgDiagLoadingText}>
+                    {lang === "ar" ? "جارٍ تحليل الصورة..." : "Analyse en cours..."}
+                  </Text>
+                </View>
+              )}
+            </View>
+          ) : null}
 
           <TouchableOpacity
             style={styles.primaryBtn}
@@ -1031,6 +1181,51 @@ const styles = StyleSheet.create({
   aiQuickTitle: { fontSize: 14, fontWeight: "700", color: D.text, marginBottom: 2 },
   aiQuickSub: { fontSize: 12, color: D.textMuted, lineHeight: 17 },
   aiInlineRow: { flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "center", flexWrap: "wrap" },
+
+  // Photo capture
+  photoRow: { flexDirection: "row", gap: 10, marginTop: 12, marginBottom: 4 },
+  photoBtn: {
+    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 8, paddingVertical: 12, borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.04)", borderWidth: 1.5, borderColor: D.border,
+  },
+  photoBtnText: { fontSize: 13, fontWeight: "600", color: D.primary },
+  imgPreviewWrap: {
+    marginTop: 10, borderRadius: 14, overflow: "hidden",
+    borderWidth: 1.5, borderColor: `${D.primary}50`,
+    backgroundColor: "rgba(74,222,128,0.06)",
+  },
+  imgPreviewAiBadge: {
+    backgroundColor: D.primary, paddingHorizontal: 12, paddingVertical: 5,
+    alignItems: "center",
+  },
+  imgPreviewAiText: { fontSize: 11, fontWeight: "800", color: "#060e08" },
+  imgPreviewInner: {
+    flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10,
+  },
+  imgPreviewLabel: { fontSize: 14, fontWeight: "700", color: D.text },
+  imgPreviewSub: { fontSize: 12, color: D.textMuted, marginTop: 2 },
+  imgRemoveBtn: { padding: 4 },
+
+  // Image diagnosis card (on diagnosis step)
+  imgDiagWrap: {
+    marginTop: 16, borderRadius: 16, borderWidth: 1.5, borderColor: `${D.primary}40`,
+    backgroundColor: "rgba(74,222,128,0.05)", padding: 16,
+  },
+  imgDiagHeader: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
+  imgDiagHeaderText: { fontSize: 14, fontWeight: "700", color: D.text, flex: 1 },
+  imgDiagSummary: { fontSize: 13, color: D.textMuted, lineHeight: 19, marginBottom: 12 },
+  imgDiagDiseaseRow: {
+    paddingVertical: 10, borderTopWidth: 1, borderTopColor: D.border,
+  },
+  imgDiagDiseaseTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
+  imgDiagDiseaseName: { fontSize: 14, fontWeight: "700", color: D.text, flex: 1 },
+  imgDiagConf: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  imgDiagConfText: { fontSize: 12, fontWeight: "700" },
+  imgDiagDiseaseDesc: { fontSize: 12, color: D.textMuted, lineHeight: 17 },
+  imgDiagDisclaimer: { fontSize: 11, color: D.textSubtle, marginTop: 10, fontStyle: "italic" },
+  imgDiagLoading: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
+  imgDiagLoadingText: { fontSize: 13, color: D.textMuted },
 
   loginLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 18 },
   loginLinkText: { fontSize: 15, fontWeight: "600", color: D.textMuted },

@@ -8,6 +8,7 @@ import deleteAccountRouter from "./delete-account";
 import phytoIndexRouter from "./phyto-index";
 import preliminaryDiagnosisRouter from "./preliminary-diagnosis";
 import diagnoseImageRouter from "./diagnose-image";
+import transcribeRouter from "./transcribe";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(deleteAccountRouter);
 router.use(phytoIndexRouter);
 router.use(preliminaryDiagnosisRouter);
 router.use(diagnoseImageRouter);
+router.use(transcribeRouter);
 
 export default router;

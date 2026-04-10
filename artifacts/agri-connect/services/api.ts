@@ -1,4 +1,8 @@
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
+const BASE_URL = (() => {
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  if (domain) return `https://${domain}`;
+  return process.env.EXPO_PUBLIC_API_URL ?? "";
+})();
 
 export interface ExpertDTO {
   id: string;
@@ -189,4 +193,7 @@ export const api = {
     body: JSON.stringify(data),
     timeoutMs: 30000,
   }),
+
+  transcribe: (data: { audioBase64: string; mimeType: string; lang?: string }): Promise<{ text: string }> =>
+    request("/api/transcribe", { method: "POST", body: JSON.stringify(data), timeoutMs: 30000 }),
 };

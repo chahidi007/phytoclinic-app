@@ -1,9 +1,12 @@
 import { Feather } from "@expo/vector-icons";
+import { Audio } from "expo-av";
+import * as FileSystem from "expo-file-system";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { safeHaptics } from "@/utils/haptics";
 import {
   ActivityIndicator,
+  Animated,
   Image,
   Linking,
   Platform,
@@ -94,6 +97,64 @@ export default function OnboardingScreen() {
   const [diagnosis, setDiagnosis] = useState<DiagnosisResult | null>(null);
   const [matchedExpert, setMatchedExpert] = useState<ExpertDTO | null>(null);
   const descInputRef = useRef<TextInput>(null);
+
+  // Voice recording
+  const [isRecording, setIsRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const recordingRef = useRef<Audio.Recording | null>(null);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (isRecording) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.25, duration: 600, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+        ])
+      ).start();
+    } else {
+      pulseAnim.stopAnimation();
+      pulseAnim.setValue(1);
+    }
+  }, [isRecording]);
+
+  const startRecording = async () => {
+    try {
+      safeHaptics.light();
+      const { status } = await Audio.requestPermissionsAsync();
+      if (status !== "granted") return;
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+      const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+      recordingRef.current = recording;
+      setIsRecording(true);
+    } catch { /* silently fail */ }
+  };
+
+  const stopRecording = async () => {
+    try {
+      safeHaptics.success();
+      setIsRecording(false);
+      const recording = recordingRef.current;
+      if (!recording) return;
+      await recording.stopAndUnloadAsync();
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+      const uri = recording.getURI();
+      recordingRef.current = null;
+      if (!uri) return;
+      setTranscribing(true);
+      const audioBase64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+      const { text } = await api.transcribe({ audioBase64, mimeType: "audio/m4a", lang });
+      if (text?.trim()) setDescription((prev) => prev ? `${prev} ${text.trim()}` : text.trim());
+      safeHaptics.success();
+    } catch { /* silently fail */ } finally {
+      setTranscribing(false);
+    }
+  };
+
+  const toggleRecording = () => {
+    if (isRecording) stopRecording();
+    else startRecording();
+  };
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 20);
   const botPad = insets.bottom + (Platform.OS === "web" ? 34 : 36);
@@ -441,16 +502,26 @@ export default function OnboardingScreen() {
             <Text style={styles.tunnelSub}>{t.describeSub}</Text>
           </View>
 
-          {/* Dominant Mic button */}
+          {/* Voice recording button */}
           <TouchableOpacity
             style={styles.micBtnWrap}
-            onPress={() => { safeHaptics.light(); descInputRef.current?.focus(); }}
+            onPress={toggleRecording}
+            disabled={transcribing}
             activeOpacity={0.8}
           >
-            <View style={styles.micBtn}>
-              <Feather name="mic" size={38} color="#060e08" />
-            </View>
-            <Text style={styles.micLabel}>{t.speakOrType}</Text>
+            <Animated.View style={[
+              styles.micBtn,
+              isRecording && { backgroundColor: D.danger },
+              { transform: [{ scale: pulseAnim }] },
+            ]}>
+              {transcribing
+                ? <ActivityIndicator color="#060e08" size="large" />
+                : <Feather name={isRecording ? "square" : "mic"} size={38} color="#060e08" />
+              }
+            </Animated.View>
+            <Text style={[styles.micLabel, isRecording && { color: D.danger }]}>
+              {transcribing ? (lang === "ar" ? "جارٍ التحويل..." : "Transcription...") : isRecording ? (lang === "ar" ? "اضغط للإيقاف" : "Appuyer pour arrêter") : t.speakOrType}
+            </Text>
           </TouchableOpacity>
 
           {/* Text input */}

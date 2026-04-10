@@ -22,8 +22,9 @@ router.post("/transcribe", async (req, res) => {
     }
 
     const buffer = Buffer.from(audioBase64, "base64");
-    const ext = mimeType.includes("m4a") ? "m4a" : mimeType.includes("wav") ? "wav" : mimeType.includes("ogg") ? "ogg" : "mp4";
-    const file = await toFile(buffer, `audio.${ext}`, { type: mimeType });
+    const baseType = mimeType.split(";")[0].trim();
+    const ext = baseType.includes("m4a") ? "m4a" : baseType.includes("wav") ? "wav" : baseType.includes("ogg") ? "ogg" : baseType.includes("webm") ? "webm" : "mp4";
+    const file = await toFile(buffer, `audio.${ext}`, { type: baseType });
 
     const transcription = await openai.audio.transcriptions.create({
       file,

@@ -108,8 +108,8 @@ export default function OnboardingScreen() {
     if (isRecording) {
       Animated.loop(
         Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.25, duration: 600, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1.25, duration: 600, useNativeDriver: false }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: false }),
         ])
       ).start();
     } else {
@@ -118,14 +118,41 @@ export default function OnboardingScreen() {
     }
   }, [isRecording]);
 
+  // Web recording refs
+  const mediaRecorderRef = useRef<any>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+
+  const blobToBase64 = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new (globalThis as any).FileReader();
+      reader.onloadend = () => {
+        const dataUrl: string = reader.result;
+        resolve(dataUrl.split(",")[1] ?? "");
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+
   const startRecording = async () => {
     try {
       safeHaptics.light();
-      const { status } = await Audio.requestPermissionsAsync();
-      if (status !== "granted") return;
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
-      const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
-      recordingRef.current = recording;
+      if (Platform.OS === "web") {
+        const stream = await (navigator as any).mediaDevices.getUserMedia({ audio: true });
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : "audio/webm";
+        const mr = new (globalThis as any).MediaRecorder(stream, { mimeType });
+        audioChunksRef.current = [];
+        mr.ondataavailable = (e: any) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+        mr.start(250);
+        mediaRecorderRef.current = mr;
+      } else {
+        const { status } = await Audio.requestPermissionsAsync();
+        if (status !== "granted") return;
+        await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+        const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+        recordingRef.current = recording;
+      }
       setIsRecording(true);
     } catch { /* silently fail */ }
   };
@@ -134,18 +161,34 @@ export default function OnboardingScreen() {
     try {
       safeHaptics.success();
       setIsRecording(false);
-      const recording = recordingRef.current;
-      if (!recording) return;
-      await recording.stopAndUnloadAsync();
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
-      const uri = recording.getURI();
-      recordingRef.current = null;
-      if (!uri) return;
-      setTranscribing(true);
-      const audioBase64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
-      const { text } = await api.transcribe({ audioBase64, mimeType: "audio/m4a", lang });
-      if (text?.trim()) setDescription((prev) => prev ? `${prev} ${text.trim()}` : text.trim());
-      safeHaptics.success();
+      if (Platform.OS === "web") {
+        const mr = mediaRecorderRef.current;
+        if (!mr) return;
+        await new Promise<void>((resolve) => { mr.onstop = () => resolve(); mr.stop(); });
+        mr.stream?.getTracks()?.forEach((t: any) => t.stop());
+        mediaRecorderRef.current = null;
+        const mimeType = mr.mimeType || "audio/webm";
+        const blob = new Blob(audioChunksRef.current, { type: mimeType });
+        if (blob.size < 100) return;
+        setTranscribing(true);
+        const audioBase64 = await blobToBase64(blob);
+        const { text } = await api.transcribe({ audioBase64, mimeType, lang });
+        if (text?.trim()) setDescription((prev) => prev ? `${prev} ${text.trim()}` : text.trim());
+        safeHaptics.success();
+      } else {
+        const recording = recordingRef.current;
+        if (!recording) return;
+        await recording.stopAndUnloadAsync();
+        await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+        const uri = recording.getURI();
+        recordingRef.current = null;
+        if (!uri) return;
+        setTranscribing(true);
+        const audioBase64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+        const { text } = await api.transcribe({ audioBase64, mimeType: "audio/m4a", lang });
+        if (text?.trim()) setDescription((prev) => prev ? `${prev} ${text.trim()}` : text.trim());
+        safeHaptics.success();
+      }
     } catch { /* silently fail */ } finally {
       setTranscribing(false);
     }
@@ -317,6 +360,28 @@ export default function OnboardingScreen() {
             <Text style={styles.tagline}>{t.taglineLong}</Text>
             <Text style={styles.sub}>{t.onboardingSub}</Text>
           </View>
+
+          {/* ── AI Quick-Diagnose Banner (no login required) ── */}
+          <TouchableOpacity
+            style={styles.aiQuickCard}
+            onPress={() => { safeHaptics.light(); selectRole("client"); }}
+            activeOpacity={0.8}
+          >
+            <View style={styles.aiQuickLeft}>
+              <View style={styles.aiBadge}>
+                <Text style={styles.aiBadgeText}>AI</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.aiQuickTitle}>
+                  {lang === "ar" ? "التشخيص الذكي — بدون تسجيل" : "Diagnostic IA — Sans inscription"}
+                </Text>
+                <Text style={styles.aiQuickSub}>
+                  {lang === "ar" ? "صف مشكلة نباتك وسيحللها الذكاء الاصطناعي فوراً" : "Décrivez votre problème et laissez l'IA analyser"}
+                </Text>
+              </View>
+            </View>
+            <Feather name="zap" size={20} color={D.primary} />
+          </TouchableOpacity>
 
           <View style={styles.dividerRow}>
             <View style={styles.dividerLine} />
@@ -496,9 +561,14 @@ export default function OnboardingScreen() {
           {/* Icon + Title */}
           <View style={styles.tunnelHero}>
             <View style={[styles.tunnelIconRing, { borderColor: D.borderAccent, backgroundColor: D.glow }]}>
-              <Feather name="clock" size={32} color={D.primary} />
+              <Feather name="cpu" size={32} color={D.primary} />
             </View>
-            <Text style={[styles.tunnelTitle, { textAlign: "center" }]}>{t.describeTitle}</Text>
+            <View style={styles.aiInlineRow}>
+              <View style={[styles.aiBadge, { width: 30, height: 20, borderRadius: 6 }]}>
+                <Text style={[styles.aiBadgeText, { fontSize: 10 }]}>AI</Text>
+              </View>
+              <Text style={[styles.tunnelTitle, { textAlign: "center", flex: 1 }]}>{t.describeTitle}</Text>
+            </View>
             <Text style={styles.tunnelSub}>{t.describeSub}</Text>
           </View>
 
@@ -945,6 +1015,22 @@ const styles = StyleSheet.create({
   },
   invoiceBtnTitle: { fontSize: 14, fontWeight: "700", color: D.text, textAlign: "right" },
   invoiceBtnSub: { fontSize: 12, color: D.textMuted, marginTop: 2, textAlign: "right" },
+
+  aiQuickCard: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    paddingVertical: 16, paddingHorizontal: 18, marginBottom: 20, borderRadius: 18,
+    backgroundColor: "rgba(74,222,128,0.09)",
+    borderWidth: 1.5, borderColor: D.primary,
+  },
+  aiQuickLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
+  aiBadge: {
+    width: 36, height: 36, borderRadius: 10, backgroundColor: D.primary,
+    alignItems: "center", justifyContent: "center",
+  },
+  aiBadgeText: { fontSize: 12, fontWeight: "900", color: "#060e08", letterSpacing: 0.5 },
+  aiQuickTitle: { fontSize: 14, fontWeight: "700", color: D.text, marginBottom: 2 },
+  aiQuickSub: { fontSize: 12, color: D.textMuted, lineHeight: 17 },
+  aiInlineRow: { flexDirection: "row", alignItems: "center", gap: 8, justifyContent: "center", flexWrap: "wrap" },
 
   loginLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 18 },
   loginLinkText: { fontSize: 15, fontWeight: "600", color: D.textMuted },

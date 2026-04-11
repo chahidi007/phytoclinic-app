@@ -40,6 +40,7 @@ export default function ConversationScreen() {
     loadMessages,
     rateConversation,
     updateConversation,
+    aiEnabled,
   } = useApp();
   const recorder = useAudioRecorder();
 
@@ -55,6 +56,7 @@ export default function ConversationScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [closing, setClosing] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [aiSuggesting, setAiSuggesting] = useState(false);
   const flatListRef = useRef<FlatList<Message>>(null);
 
   // ── Initial load ─────────────────────────────────────────────────────────────
@@ -145,6 +147,31 @@ export default function ConversationScreen() {
     });
     setText("");
   }, [text, profile, id, addMessage]);
+
+  const suggestReply = useCallback(async () => {
+    if (!profile || !id || !conv) return;
+    safeHaptics.light();
+    setAiSuggesting(true);
+    try {
+      const msgs = (messages[id] ?? []).map((m) => ({
+        role: m.senderRole as "client" | "expert",
+        content: m.content,
+        type: m.type,
+      }));
+      const { reply } = await api.aiReply({
+        issue: conv.issue,
+        messages: msgs,
+        expertSpecialty: profile.specialty ?? "",
+        lang: "fr",
+      });
+      if (reply?.trim()) {
+        setText((prev) => prev ? `${prev} ${reply.trim()}` : reply.trim());
+        safeHaptics.success();
+      }
+    } catch { safeHaptics.error(); } finally {
+      setAiSuggesting(false);
+    }
+  }, [profile, id, conv, messages]);
 
   const sendImage = useCallback(async () => {
     if (!profile || !id) return;
@@ -534,6 +561,39 @@ export default function ConversationScreen() {
             </TouchableOpacity>
           </View>
         ) : (
+          <>
+            {/* AI Suggest Bar — expert only, when AI is enabled */}
+            {profile?.role === "expert" && aiEnabled && conv?.status !== "resolved" && (
+              <TouchableOpacity
+                style={[
+                  styles.aiSuggestBar,
+                  { backgroundColor: `${colors.primary}10`, borderTopColor: `${colors.primary}30` },
+                ]}
+                onPress={suggestReply}
+                disabled={aiSuggesting}
+                activeOpacity={0.8}
+              >
+                {aiSuggesting ? (
+                  <>
+                    <View style={[styles.aiSuggestDot, { backgroundColor: colors.primary }]} />
+                    <Text style={[styles.aiSuggestText, { color: colors.primary }]}>
+                      IA en train de rédiger…
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <View style={[styles.aiSuggestBadge, { backgroundColor: colors.primary }]}>
+                      <Text style={styles.aiSuggestBadgeText}>AI</Text>
+                    </View>
+                    <Text style={[styles.aiSuggestText, { color: colors.primary }]}>
+                      Suggérer une réponse IA
+                    </Text>
+                    <Feather name="zap" size={14} color={colors.primary} />
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+
           <View
             style={[
               styles.inputBar,
@@ -588,6 +648,7 @@ export default function ConversationScreen() {
               </TouchableOpacity>
             )}
           </View>
+          </>
         )}
       </KeyboardAvoidingView>
     </View>
@@ -715,6 +776,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   closedInputText: { fontSize: 14, fontWeight: "600" },
+  aiSuggestBar: {
+    flexDirection: "row", alignItems: "center", gap: 8,
+    paddingHorizontal: 16, paddingVertical: 9, borderTopWidth: 1,
+  },
+  aiSuggestBadge: {
+    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6,
+  },
+  aiSuggestBadgeText: { fontSize: 10, fontWeight: "900", color: "#060e08" },
+  aiSuggestText: { flex: 1, fontSize: 13, fontWeight: "600" },
+  aiSuggestDot: { width: 8, height: 8, borderRadius: 4 },
   // Inline close confirmation
   confirmRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   confirmCancelBtn: {

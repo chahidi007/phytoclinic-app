@@ -9,6 +9,7 @@ import phytoIndexRouter from "./phyto-index";
 import preliminaryDiagnosisRouter from "./preliminary-diagnosis";
 import diagnoseImageRouter from "./diagnose-image";
 import transcribeRouter from "./transcribe";
+import aiReplyRouter from "./ai-reply";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(phytoIndexRouter);
 router.use(preliminaryDiagnosisRouter);
 router.use(diagnoseImageRouter);
 router.use(transcribeRouter);
+router.use(aiReplyRouter);
 
 export default router;

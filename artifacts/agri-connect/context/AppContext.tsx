@@ -76,6 +76,8 @@ interface AppContextType {
   signOut: () => Promise<void>;
   login: (phone: string, password: string) => Promise<UserProfile>;
   register: (data: { name: string; phone: string; password: string; role: UserRole; specialty?: string; location?: string }) => Promise<UserProfile>;
+  aiEnabled: boolean;
+  toggleAiEnabled: () => void;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -100,6 +102,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isOnboarded, setIsOnboardedState] = useState(false);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [experts, setExperts] = useState<UserProfile[]>([]);
+  const [aiEnabled, setAiEnabled] = useState(true);
 
   const { notify } = useNotification();
   const { t } = useLanguage();
@@ -127,16 +130,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const loadSession = async () => {
     try {
-      const [profileJson, onboardedJson] = await Promise.all([
+      const [profileJson, onboardedJson, aiEnabledJson] = await Promise.all([
         AsyncStorage.getItem("profile"),
         AsyncStorage.getItem("onboarded"),
+        AsyncStorage.getItem("aiEnabled"),
       ]);
       if (profileJson) setProfileState(JSON.parse(profileJson));
       if (onboardedJson) setIsOnboardedState(JSON.parse(onboardedJson));
+      if (aiEnabledJson !== null) setAiEnabled(JSON.parse(aiEnabledJson));
     } catch { /* ignore */ } finally {
       setSessionLoaded(true);
     }
   };
+
+  const toggleAiEnabled = useCallback(() => {
+    setAiEnabled((prev) => {
+      const next = !prev;
+      AsyncStorage.setItem("aiEnabled", JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
 
   const loadExperts = async () => {
     try {
@@ -304,6 +317,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       profile, setProfile, conversations, addConversation, updateConversation, deleteConversation, loadConversations,
       messages, loadMessages, addMessage, markConversationRead, rateConversation,
       experts, isOnboarded, sessionLoaded, setOnboarded, signOut, login, register,
+      aiEnabled, toggleAiEnabled,
     }}>
       {children}
     </AppContext.Provider>

@@ -196,4 +196,12 @@ export const api = {
 
   transcribe: (data: { audioBase64: string; mimeType: string; lang?: string }): Promise<{ text: string }> =>
     request("/api/transcribe", { method: "POST", body: JSON.stringify(data), timeoutMs: 30000 }),
+
+  aiReply: (data: {
+    issue?: string;
+    messages: Array<{ role: "client" | "expert"; content: string; type: string }>;
+    expertSpecialty?: string;
+    lang?: "ar" | "fr";
+  }): Promise<{ reply: string }> =>
+    request("/api/ai-reply", { method: "POST", body: JSON.stringify(data), timeoutMs: 20000 }),
 };

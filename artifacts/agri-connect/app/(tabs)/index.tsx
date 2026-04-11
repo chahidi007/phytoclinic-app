@@ -34,7 +34,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { t } = useLanguage();
-  const { profile, conversations, loadConversations, deleteConversation } = useApp();
+  const { profile, conversations, loadConversations, deleteConversation, aiEnabled, toggleAiEnabled } = useApp();
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -118,7 +118,24 @@ export default function HomeScreen() {
             </Text>
           </View>
         </View>
-        <LogoMark size={80} />
+        <View style={{ alignItems: "flex-end", gap: 6 }}>
+          <LogoMark size={64} />
+          {profile?.role === "expert" && (
+            <TouchableOpacity
+              onPress={() => { safeHaptics.light(); toggleAiEnabled(); }}
+              activeOpacity={0.8}
+              style={[
+                styles.aiToggleBtn,
+                { backgroundColor: aiEnabled ? `${colors.primary}18` : colors.card, borderColor: aiEnabled ? colors.primary : colors.border },
+              ]}
+            >
+              <View style={[styles.aiToggleDot, { backgroundColor: aiEnabled ? colors.primary : colors.mutedForeground }]} />
+              <Text style={[styles.aiToggleText, { color: aiEnabled ? colors.primary : colors.mutedForeground }]}>
+                AI {aiEnabled ? "ON" : "OFF"}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* Stats */}
@@ -435,6 +452,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
+
+  aiToggleBtn: {
+    flexDirection: "row", alignItems: "center", gap: 5,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, borderWidth: 1.5,
+  },
+  aiToggleDot: { width: 7, height: 7, borderRadius: 4 },
+  aiToggleText: { fontSize: 11, fontWeight: "800", letterSpacing: 0.3 },
 
   unreadBanner: {
     flexDirection: "row",

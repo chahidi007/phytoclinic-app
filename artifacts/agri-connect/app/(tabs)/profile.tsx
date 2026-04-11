@@ -23,7 +23,7 @@ import { useLanguage } from "@/context/LanguageContext";
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { profile, conversations, messages, signOut } = useApp();
+  const { profile, conversations, messages, signOut, aiEnabled, toggleAiEnabled } = useApp();
   const { isDark, toggleTheme } = useTheme();
   const { lang, setLang, t } = useLanguage();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
@@ -296,6 +296,42 @@ export default function ProfileScreen() {
             </View>
             <Feather name={isDark ? "moon" : "sun"} size={20} color={isDark ? colors.primary : colors.warning} />
           </View>
+
+          {/* AI Assistant — experts only */}
+          {profile?.role === "expert" && (
+            <View style={[
+              styles.settingRow,
+              { borderColor: aiEnabled ? colors.primary : colors.border },
+              aiEnabled && { backgroundColor: `${colors.primary}08` },
+              !aiEnabled && { backgroundColor: colors.card },
+            ]}>
+              <Switch
+                value={aiEnabled}
+                onValueChange={() => { safeHaptics.light(); toggleAiEnabled(); }}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor="#fff"
+              />
+              <View style={styles.settingInfo}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={[styles.settingTitle, { color: colors.foreground }]}>
+                    {lang === "ar" ? "مساعد الذكاء الاصطناعي" : "Assistant IA"}
+                  </Text>
+                  <View style={[
+                    styles.aiBadgeInline,
+                    { backgroundColor: aiEnabled ? colors.primary : colors.border },
+                  ]}>
+                    <Text style={styles.aiBadgeInlineText}>AI</Text>
+                  </View>
+                </View>
+                <Text style={[styles.settingSubtitle, { color: colors.mutedForeground }]}>
+                  {aiEnabled
+                    ? (lang === "ar" ? "اقتراحات الردود الذكية مفعّلة" : "Suggestions de réponses IA activées")
+                    : (lang === "ar" ? "مساعد الذكاء الاصطناعي معطّل" : "Assistant IA désactivé")}
+                </Text>
+              </View>
+              <Feather name="cpu" size={20} color={aiEnabled ? colors.primary : colors.mutedForeground} />
+            </View>
+          )}
 
           {/* Notifications */}
           {Platform.OS !== "web" && (
@@ -570,6 +606,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   settingInfo: { flex: 1 },
+  aiBadgeInline: {
+    paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5,
+  },
+  aiBadgeInlineText: { fontSize: 9, fontWeight: "900", color: "#fff", letterSpacing: 0.5 },
   settingTitle: { fontSize: 15, fontWeight: "600", textAlign: "right" },
   settingSubtitle: { fontSize: 12, marginTop: 2, textAlign: "right" },
   langButtons: {

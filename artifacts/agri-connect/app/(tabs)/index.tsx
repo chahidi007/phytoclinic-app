@@ -34,7 +34,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { t } = useLanguage();
-  const { profile, conversations, loadConversations, deleteConversation, aiEnabled, toggleAiEnabled } = useApp();
+  const { profile, conversations, loadConversations, deleteConversation, aiEnabled } = useApp();
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -118,24 +118,7 @@ export default function HomeScreen() {
             </Text>
           </View>
         </View>
-        <View style={{ alignItems: "flex-end", gap: 6 }}>
-          <LogoMark size={64} />
-          {profile?.role === "expert" && (
-            <TouchableOpacity
-              onPress={() => { safeHaptics.light(); toggleAiEnabled(); }}
-              activeOpacity={0.8}
-              style={[
-                styles.aiToggleBtn,
-                { backgroundColor: aiEnabled ? `${colors.primary}18` : colors.card, borderColor: aiEnabled ? colors.primary : colors.border },
-              ]}
-            >
-              <View style={[styles.aiToggleDot, { backgroundColor: aiEnabled ? colors.primary : colors.mutedForeground }]} />
-              <Text style={[styles.aiToggleText, { color: aiEnabled ? colors.primary : colors.mutedForeground }]}>
-                AI {aiEnabled ? "ON" : "OFF"}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        <LogoMark size={64} />
       </View>
 
       {/* Stats */}

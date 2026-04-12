@@ -1,0 +1,20 @@
+Android 13 (API 33) apporte des modifications à l'identifiant publicitaire
+Vous devez déclarer l'autorisation com.google.android.gms.permission.AD_ID dans le fichier manifeste des applis qui utilisent un identifiant publicitaire et ciblent Android 13 (ou version ultérieure). Sinon, l'identifiant sera remis à zéro, et une chaîne de zéros s'affichera au lieu de celui-ci à chaque tentative d'accès. En savoir plus
+
+Nous utiliserons cette déclaration pour fournir des mesures de sécurité dans la Play Console
+Si vous indiquez que votre appli utilise un identifiant publicitaire, les versions qui ciblent Android 13 sans que l'autorisation com.google.android.gms.permission.AD_ID ne soit déclarée dans leur fichier manifeste seront bloquées. Au moment où nous bloquerons ces versions, nous vous rappellerons d'ajouter l'autorisation. Si votre version n'a pas besoin d'identifiant publicitaire, vous pouvez ignorer l'erreur et continuer. Vous pouvez aussi modifier la déclaration pour désactiver les erreurs liées à l'identifiant publicitaire.
+
+Déclaration
+Vous ne pourrez pas déployer de versions avec artefacts ciblant Android 13 sans d'abord remplir cette déclaration.
+
+Votre appli utilise-t-elle un identifiant publicitaire ?
+Cela inclut tous les SDK que votre appli importe et qui utilisent des identifiants publicitaires
+
+
+Non
+
+Oui
+Avant de répondre à cette question, vérifiez bien si un code de SDK tiers dans votre appli utilise un identifiant publicitaire. Si c'est le cas, vous devez le déclarer. Pour certains SDK tels que le SDK Google Mobile Ads (annonces Services Play), il est possible que vous puissiez déjà déclarer l'autorisation com.google.android.gms.permission.AD_ID dans le fichier manifeste de la bibliothèque du SDK. Si votre appli utilise ces SDK comme dépendances, l'autorisation com.google.android.gms.permission.AD_ID du fichier manifeste de la bibliothèque du SDK sera fusionnée par défaut avec le fichier manifeste principal de votre appli, même si vous ne déclarez pas explicitement l'autorisation dans le fichier manifeste principal de votre appli. En savoir plus
+
+
+Si vous continuez, vos modifications seront enregistrées dans la vue d'ensemble de la publication, et vous pourrez les envoyer pour examen

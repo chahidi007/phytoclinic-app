@@ -86,19 +86,19 @@ export const api = {
       name: string; phone: string; password: string; role: string;
       specialty?: string; location?: string;
     }): Promise<UserDTO> =>
-      request("/api/auth/register", { method: "POST", body: JSON.stringify(data) }),
+      request("https://Phytoclinic.sbatag605.repl.co/api/auth/register", { method: "POST", body: JSON.stringify(data) }),
 
     login: (data: { phone: string; password: string }): Promise<UserDTO> =>
-      request("/api/auth/login", { method: "POST", body: JSON.stringify(data) }),
+      request("https://Phytoclinic.sbatag605.repl.co/api/auth/login", { method: "POST", body: JSON.stringify(data) }),
   },
 
   experts: {
-    list: (): Promise<ExpertDTO[]> => request("/api/experts"),
+    list: (): Promise<ExpertDTO[]> => request("https://Phytoclinic.sbatag605.repl.co/api/experts"),
     create: (
       data: { name: string; specialty: string; location: string; phone?: string; password?: string },
       adminKey: string
     ): Promise<ExpertDTO> =>
-      request("/api/experts", { method: "POST", body: JSON.stringify(data), adminKey }),
+      request("https://Phytoclinic.sbatag605.repl.co/api/experts", { method: "POST", body: JSON.stringify(data), adminKey }),
     update: (id: string, data: Partial<ExpertDTO>, adminKey: string): Promise<ExpertDTO> =>
       request(`/api/experts/${id}`, { method: "PUT", body: JSON.stringify(data), adminKey }),
     delete: (id: string, adminKey: string): Promise<{ success: boolean }> =>
@@ -109,7 +109,7 @@ export const api = {
     list: (userId: string, role: string): Promise<ConversationDTO[]> =>
       request(`/api/conversations?userId=${encodeURIComponent(userId)}&role=${role}`),
     create: (data: Omit<ConversationDTO, "unreadCount" | "lastMessage" | "lastMessageTime" | "lastMessageType">): Promise<ConversationDTO> =>
-      request("/api/conversations", { method: "POST", body: JSON.stringify(data) }),
+      request("https://Phytoclinic.sbatag605.repl.co/api/conversations", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: Partial<ConversationDTO>): Promise<ConversationDTO> =>
       request(`/api/conversations/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     markRead: (id: string): Promise<{ success: boolean }> =>
@@ -131,21 +131,21 @@ export const api = {
 
   messages: {
     send: (data: Omit<MessageDTO, "isRead">): Promise<MessageDTO> =>
-      request("/api/messages", { method: "POST", body: JSON.stringify(data) }),
+      request("https://Phytoclinic.sbatag605.repl.co/api/messages", { method: "POST", body: JSON.stringify(data) }),
   },
 
   notifications: {
     savePushToken: (userId: string, token: string): Promise<{ success: boolean }> =>
-      request("/api/auth/push-token", { method: "PUT", body: JSON.stringify({ userId, token }) }),
+      request("https://Phytoclinic.sbatag605.repl.co/api/auth/push-token", { method: "PUT", body: JSON.stringify({ userId, token }) }),
   },
 
   heartbeat: (userId: string): Promise<{ ok: boolean }> =>
-    request("/api/auth/heartbeat", { method: "PUT", body: JSON.stringify({ userId }) }),
+    request("https://Phytoclinic.sbatag605.repl.co/api/auth/heartbeat", { method: "PUT", body: JSON.stringify({ userId }) }),
 
   admin: {
     users: {
       list: (adminKey: string): Promise<(UserDTO & { createdAt: number | null })[]> =>
-        request("/api/admin/users", { adminKey }),
+        request("https://Phytoclinic.sbatag605.repl.co/api/admin/users", { adminKey }),
       delete: (id: string, adminKey: string): Promise<{ success: boolean }> =>
         request(`/api/admin/users/${id}`, { method: "DELETE", adminKey }),
     },
@@ -164,12 +164,12 @@ export const api = {
         }),
     },
     updatePhytoIndex: (adminKey: string): Promise<{ success: boolean; count?: number; updatedAt?: string; error?: string }> =>
-      request("/api/admin/update-phyto", { method: "POST", adminKey }),
+      request("https://Phytoclinic.sbatag605.repl.co/api/admin/update-phyto", { method: "POST", adminKey }),
   },
   preliminaryDiagnosis: (data: { description: string; culture: string; region: string; lang: string }): Promise<{
     title: string; category: string; urgency: "high" | "medium" | "low";
     suggestions: string[]; expertSpecialty: string;
-  }> => request("/api/preliminary-diagnosis", { method: "POST", body: JSON.stringify(data) }),
+  }> => request("https://Phytoclinic.sbatag605.repl.co/api/preliminary-diagnosis", { method: "POST", body: JSON.stringify(data) }),
 
   diagnoseImage: (data: {
     imageBase64: string;
@@ -188,14 +188,14 @@ export const api = {
     summary: string;
     urgency: "high" | "medium" | "low";
     disclaimer: string;
-  }> => request("/api/diagnose-image", {
+  }> => request("https://Phytoclinic.sbatag605.repl.co/api/diagnose-image", {
     method: "POST",
     body: JSON.stringify(data),
     timeoutMs: 30000,
   }),
 
   transcribe: (data: { audioBase64: string; mimeType: string; lang?: string }): Promise<{ text: string }> =>
-    request("/api/transcribe", { method: "POST", body: JSON.stringify(data), timeoutMs: 30000 }),
+    request("https://Phytoclinic.sbatag605.repl.co/api/transcribe", { method: "POST", body: JSON.stringify(data), timeoutMs: 30000 }),
 
   aiReply: (data: {
     issue?: string;
@@ -203,5 +203,5 @@ export const api = {
     expertSpecialty?: string;
     lang?: "ar" | "fr";
   }): Promise<{ reply: string }> =>
-    request("/api/ai-reply", { method: "POST", body: JSON.stringify(data), timeoutMs: 20000 }),
+    request("https://Phytoclinic.sbatag605.repl.co/api/ai-reply", { method: "POST", body: JSON.stringify(data), timeoutMs: 20000 }),
 };

@@ -1,13 +1,9 @@
 {
   "cli": {
-    "appVersionSource": "local",
-    "requireCommit": false
+    "appVersionSource": "remote",
+    "requireCommit": true
   },
   "build": {
-    "development": {
-      "developmentClient": true,
-      "distribution": "internal"
-    },
     "preview": {
       "android": {
         "buildType": "apk"
@@ -18,7 +14,8 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "distribution": "store"
+      "distribution": "store",
+      "autoIncrement": true
     }
   }
 }
